@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Countdown bis Ende Jahr Rontal-Emmen</title>
+  <style>
+    :root{
+      --bg:#0f172a;
+      --text:#ffffff;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, Noto Sans, "Apple Color Emoji","Segoe UI Emoji";
+      background: var(--bg);
+      color: var(--text);
+      display:flex;
+      min-height:100vh;
+      align-items:center;
+      justify-content:center;
+    }
+    .wrap{
+      width: min(1100px, 94vw);
+      padding: 24px;
+    }
+    h1{
+      text-align:center;
+      font-size: clamp(24px, 3vw, 40px);
+      margin: 0 0 18px 0;
+    }
+    h1 span { color: #ffffff; }
+    .grid{
+      display:grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px,1fr));
+      gap:16px;
+    }
+    .card{
+      border-radius:18px;
+      padding:20px;
+      background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02));
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      position:relative;
+      overflow:hidden;
+      color: #000000; /* black text inside cards */
+    }
+    .name{font-weight:700; font-size:20px; margin-bottom:10px}
+    .count{font-size:52px; font-weight:800; margin: 4px 0 14px 0; text-shadow:0 2px 0 rgba(0,0,0,.1)}
+    .btn{
+      background: rgba(0,0,0,.3);
+      border: 1px solid rgba(255,255,255,.2);
+      padding: 10px 16px;
+      border-radius: 12px;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .08s ease, background .2s ease;
+      margin: 0 6px;
+    }
+    .btn:hover{ background: rgba(0,0,0,.45); }
+    .btn:active{ transform: scale(.96); }
+    .pulse{
+      animation: pulse .6s ease;
+    }
+    @keyframes pulse{
+      0%{ transform: scale(1) }
+      50%{ transform: scale(1.14) }
+      100%{ transform: scale(1) }
+    }
+    .yellow { background: linear-gradient(180deg,#fde047,#facc15); }
+    .orange { background: linear-gradient(180deg,#fb923c,#f97316); }
+    .red    { background: linear-gradient(180deg,#f87171,#ef4444); }
+    .purple { background: linear-gradient(180deg,#a78bfa,#8b5cf6); }
+    .blue   { background: linear-gradient(180deg,#60a5fa,#3b82f6); }
+    .green  { background: linear-gradient(180deg,#d9f99d,#65a30d); } /* apple green style */
+    .card .overlay{
+      position:absolute; inset:0; mix-blend: overlay; opacity:.25;
+      background: radial-gradient(circle at 20% 0%, rgba(255,255,255,.8), transparent 40%),
+                  radial-gradient(circle at 80% 100%, rgba(255,255,255,.5), transparent 35%);
+      pointer-events:none;
+    }
+    footer{
+      text-align:center; opacity:.6; font-size:12px; margin-top:18px
+    }
+    code{background:#0b1221; padding:2px 6px; border-radius:6px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Countdown bis Ende Jahr <span>Rontal-Emmen</span></h1>
+    <div class="grid" id="grid"></div>
+    <footer>Mit <code>-1</code> runter, mit <code>+1</code> wieder rauf – alles synchron in Echtzeit 🎉</footer>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-app.js";
+    import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const COUNTDOWNS = [
+      { id: 'kreditkarte', name: 'Kreditkarte', color: 'yellow' },
+      { id: 'pftermin', name: 'PF Termin', color: 'orange' },
+      { id: 'swisscaution', name: 'Swisscaution', color: 'red' },
+      { id: 'sympany', name: 'Sympany', color: 'purple' },
+      { id: 'abo', name: 'Abo', color: 'blue' },
+      { id: 'regio', name: 'Regio', color: 'green' },
+    ];
+
+    const grid = document.getElementById('grid');
+
+    function createCard(cd){
+      const card = document.createElement('div');
+      card.className = 'card ' + cd.color;
+
+      const overlay = document.createElement('div');
+      overlay.className = 'overlay';
+      card.appendChild(overlay);
+
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = cd.name;
+      card.appendChild(name);
+
+      const count = document.createElement('div');
+      count.className = 'count';
+      count.id = 'count-' + cd.id;
+      count.textContent = '50';
+      card.appendChild(count);
+
+      const btnGroup = document.createElement('div');
+      const btnMinus = document.createElement('button');
+      btnMinus.className = 'btn';
+      btnMinus.textContent = '-1';
+      btnMinus.addEventListener('click', () => updateCount(cd.id, -1));
+
+      const btnPlus = document.createElement('button');
+      btnPlus.className = 'btn';
+      btnPlus.textContent = '+1';
+      btnPlus.addEventListener('click', () => updateCount(cd.id, +1));
+
+      btnGroup.appendChild(btnMinus);
+      btnGroup.appendChild(btnPlus);
+      card.appendChild(btnGroup);
+
+      return card;
+    }
+
+    COUNTDOWNS.forEach(cd => grid.appendChild(createCard(cd)));
+
+    COUNTDOWNS.forEach(cd => {
+      const r = ref(db, 'countdowns/' + cd.id);
+      onValue(r, (snap) => {
+        const val = snap.val();
+        const el = document.getElementById('count-' + cd.id);
+        const show = (val ?? 50);
+        el.textContent = show;
+      });
+    });
+
+    function updateCount(id, delta){
+      const el = document.getElementById('count-' + id);
+      const current = parseInt(el.textContent, 10);
+      const next = Math.max(0, current + delta);
+      const r = ref(db, 'countdowns/' + id);
+      set(r, next).then(() => {
+        el.classList.remove('pulse');
+        void el.offsetWidth;
+        el.classList.add('pulse');
+        confetti({
+          particleCount: 80,
+          spread: 60,
+          startVelocity: 30,
+          origin: { y: 0.6 }
+        });
+      });
+    }
+  </script>
+</body>
+</html>
